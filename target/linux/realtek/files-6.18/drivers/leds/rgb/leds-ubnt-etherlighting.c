@@ -5,17 +5,26 @@
  *
  * An I2C MCU drives the LEDs and optionally gates output using the switch
  * ASIC's serial LED scan.
+ *
+ * Like the stock firmware, ports breathe in hardware-scan mode at 25%
+ * brightness and are colored by link speed. Each LED is tied to its switch
+ * port through "trigger-sources"; a netdev notifier picks the color on link
+ * changes. Writing 0 to the auto_color attribute of the I2C device stops
+ * this, so colors can be set by hand through the LED class device.
  */
 
 #include <linux/crc8.h>
 #include <linux/debugfs.h>
 #include <linux/delay.h>
+#include <linux/ethtool.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/led-class-multicolor.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
+#include <linux/netdevice.h>
 #include <linux/of.h>
+#include <linux/workqueue.h>
 
 #define ETHERLIGHT_CMD_SET_COLOR	0x20
 #define ETHERLIGHT_CMD_MODE_BITMASK	0x00
@@ -41,6 +50,28 @@
 /* CRC-8/MSB, initial zero, over payload bytes excluding the command byte. */
 #define ETHERLIGHT_CRC8_POLY		0x07
 
+/*
+ * Stock defaults, from the system.cfg written by UniFi fw 7.5.15 on a USW Pro
+ * Max 16 PoE: mode=speed, behavior=breath, brightness=25 (percent).
+ */
+#define ETHERLIGHT_DEFAULT_BRIGHTNESS	64	/* 25% of 255 */
+
+/* Stock speed colors as R G B W; stock white (ffffff) uses the W channel. */
+static const struct {
+	int speed;
+	u8 rgbw[ETHERLIGHT_NUM_COLORS];
+} etherlight_speed_colors[] = {
+	{ SPEED_10,	{ 0xff, 0xc1, 0x05, 0x00 } },
+	{ SPEED_100,	{ 0xff, 0xc1, 0x05, 0x00 } },
+	{ SPEED_1000,	{ 0x00, 0x00, 0x00, 0xff } },
+	{ SPEED_2500,	{ 0x05, 0x15, 0xff, 0x00 } },
+	{ SPEED_5000,	{ 0xff, 0x63, 0x05, 0x00 } },
+	{ SPEED_10000,	{ 0x00, 0x00, 0x00, 0xff } },
+	{ SPEED_25000,	{ 0x05, 0x72, 0xff, 0x00 } },
+	{ SPEED_40000,	{ 0x53, 0x05, 0xff, 0x00 } },
+	{ SPEED_100000,	{ 0x32, 0xff, 0xd9, 0x00 } },
+};
+
 enum etherlight_effect {
 	ETHERLIGHT_EFFECT_STATIC,
 	ETHERLIGHT_EFFECT_BREATHING,
@@ -55,12 +86,18 @@ struct etherlight_port {
 	enum etherlight_effect effect;
 	u8 mode;	/* cached output mode */
 	u16 r, g, b, w;	/* last RGBW requested through the LED class */
+	struct device_node *src;	/* switch port from trigger-sources */
+	struct work_struct color_work;
+	int speed;	/* link speed seen by the notifier, SPEED_UNKNOWN if down */
 };
 
 struct etherlight {
 	struct i2c_client *client;
 	struct mutex lock;		/* protects state and serializes MCU writes */
+	unsigned int num_ports;
 	u8 pulse_flags;			/* shared ETHERLIGHT_FLAGS_PULSE_* period */
+	bool auto_color;		/* color ports by link speed */
+	struct notifier_block nb;
 	struct etherlight_port ports[];
 };
 
@@ -168,6 +205,130 @@ static int etherlight_brightness_set(struct led_classdev *cdev,
 	mutex_unlock(&priv->lock);
 	return ret;
 }
+
+static void etherlight_color_work(struct work_struct *work)
+{
+	struct etherlight_port *port = container_of(work, struct etherlight_port,
+						    color_work);
+	struct led_classdev *cdev = &port->mc_cdev.led_cdev;
+	int speed = READ_ONCE(port->speed);
+	const u8 *rgbw = NULL;
+	int i, ret;
+
+	if (!READ_ONCE(port->priv->auto_color))
+		return;
+
+	for (i = 0; i < ARRAY_SIZE(etherlight_speed_colors); i++)
+		if (etherlight_speed_colors[i].speed == speed)
+			rgbw = etherlight_speed_colors[i].rgbw;
+
+	/* led_access serializes against multi_intensity and brightness writes */
+	mutex_lock(&cdev->led_access);
+	for (i = 0; i < ETHERLIGHT_NUM_COLORS; i++)
+		port->subled[i].intensity = rgbw ? rgbw[i] : 0;
+	ret = etherlight_brightness_set(cdev, cdev->brightness);
+	mutex_unlock(&cdev->led_access);
+
+	if (ret)
+		dev_warn(&port->priv->client->dev, "port %d: color update failed: %d\n",
+			 port->port, ret);
+}
+
+static int etherlight_netdev_event(struct notifier_block *nb,
+				   unsigned long event, void *ptr)
+{
+	struct net_device *dev = netdev_notifier_info_to_dev(ptr);
+	struct etherlight *priv = container_of(nb, struct etherlight, nb);
+	struct ethtool_link_ksettings ks;
+	unsigned int i;
+	int speed;
+
+	switch (event) {
+	case NETDEV_REGISTER:
+	case NETDEV_UP:
+	case NETDEV_DOWN:
+	case NETDEV_CHANGE:
+	case NETDEV_UNREGISTER:
+		break;
+	default:
+		return NOTIFY_DONE;
+	}
+
+	if (!dev->dev.of_node)
+		return NOTIFY_DONE;
+
+	for (i = 0; i < priv->num_ports; i++) {
+		struct etherlight_port *port = &priv->ports[i];
+
+		if (port->src != dev->dev.of_node)
+			continue;
+
+		/* Called under RTNL, as __ethtool_get_link_ksettings() requires */
+		speed = SPEED_UNKNOWN;
+		if (event != NETDEV_UNREGISTER && netif_running(dev) &&
+		    netif_carrier_ok(dev) && !__ethtool_get_link_ksettings(dev, &ks))
+			speed = ks.base.speed;
+
+		WRITE_ONCE(port->speed, speed);
+		schedule_work(&port->color_work);
+	}
+
+	return NOTIFY_DONE;
+}
+
+static void etherlight_netdev_unregister(void *data)
+{
+	struct etherlight *priv = data;
+	unsigned int i;
+
+	unregister_netdevice_notifier(&priv->nb);
+	for (i = 0; i < priv->num_ports; i++)
+		cancel_work_sync(&priv->ports[i].color_work);
+}
+
+static void etherlight_put_sources(void *data)
+{
+	struct etherlight *priv = data;
+	unsigned int i;
+
+	for (i = 0; i < priv->num_ports; i++)
+		of_node_put(priv->ports[i].src);
+}
+
+static ssize_t auto_color_show(struct device *dev, struct device_attribute *attr,
+			       char *buf)
+{
+	struct etherlight *priv = i2c_get_clientdata(to_i2c_client(dev));
+
+	return sysfs_emit(buf, "%d\n", READ_ONCE(priv->auto_color));
+}
+
+static ssize_t auto_color_store(struct device *dev, struct device_attribute *attr,
+				const char *buf, size_t size)
+{
+	struct etherlight *priv = i2c_get_clientdata(to_i2c_client(dev));
+	unsigned int i;
+	bool val;
+	int ret;
+
+	ret = kstrtobool(buf, &val);
+	if (ret)
+		return ret;
+
+	WRITE_ONCE(priv->auto_color, val);
+	if (val)
+		for (i = 0; i < priv->num_ports; i++)
+			schedule_work(&priv->ports[i].color_work);
+
+	return size;
+}
+static DEVICE_ATTR_RW(auto_color);
+
+static struct attribute *etherlight_attrs[] = {
+	&dev_attr_auto_color.attr,
+	NULL
+};
+ATTRIBUTE_GROUPS(etherlight);
 
 /* Caller must hold priv->lock. */
 static int etherlight_set_port_effect(struct etherlight_port *port,
@@ -441,12 +602,15 @@ static int etherlight_probe_port(struct etherlight *priv, struct device_node *np
 	int ret, tries = 5;
 
 	port->priv = priv;
-	port->effect = ETHERLIGHT_EFFECT_STATIC;
+	port->effect = ETHERLIGHT_EFFECT_BREATHING;
 	port->mode = ETHERLIGHT_MODE_HW_SCAN;
+	port->src = of_parse_phandle(np, "trigger-sources", 0);
+	port->speed = SPEED_UNKNOWN;
+	INIT_WORK(&port->color_work, etherlight_color_work);
 
 	/* Establish an off baseline before registering this LED. */
 	do {
-		ret = etherlight_write_color(priv, port->port, ETHERLIGHT_FLAGS_STATIC,
+		ret = etherlight_write_color(priv, port->port, ETHERLIGHT_FLAGS_BREATHING,
 					     0, 0, 0, 0);
 		if (!ret)
 			break;
@@ -465,6 +629,7 @@ static int etherlight_probe_port(struct etherlight *priv, struct device_node *np
 
 	port->mc_cdev.led_cdev.brightness_set_blocking = etherlight_brightness_set;
 	port->mc_cdev.led_cdev.max_brightness = 255;
+	port->mc_cdev.led_cdev.brightness = ETHERLIGHT_DEFAULT_BRIGHTNESS;
 	port->mc_cdev.num_colors = ETHERLIGHT_NUM_COLORS;
 	port->mc_cdev.subled_info = port->subled;
 
@@ -517,9 +682,15 @@ static int etherlight_probe(struct i2c_client *client)
 	}
 
 	priv->client = client;
+	priv->num_ports = num_ports;
 	priv->pulse_flags = ETHERLIGHT_FLAGS_PULSE_1S;
+	priv->auto_color = true;
 	mutex_init(&priv->lock);
 	crc8_populate_msb(etherlight_crc8_table, ETHERLIGHT_CRC8_POLY);
+
+	ret = devm_add_action_or_reset(&client->dev, etherlight_put_sources, priv);
+	if (ret)
+		return ret;
 
 	ret = etherlight_reset_mcu(priv);
 	if (ret)
@@ -541,7 +712,7 @@ static int etherlight_probe(struct i2c_client *client)
 
 	/* Establish the mode reported by each LED before registering it. */
 	ret = etherlight_set_mode_bitmask(priv, ETHERLIGHT_SUBCMD_MODE_HW_SCAN,
-					 ETHERLIGHT_FLAGS_STATIC | ETHERLIGHT_MODE_AUTOCOMMIT,
+					 ETHERLIGHT_FLAGS_BREATHING | ETHERLIGHT_MODE_AUTOCOMMIT,
 					 port_mask);
 	if (ret)
 		return dev_err_probe(&client->dev, ret, "failed to initialize port modes\n");
@@ -557,7 +728,14 @@ static int etherlight_probe(struct i2c_client *client)
 
 	i2c_set_clientdata(client, priv);
 	etherlight_debugfs_init(priv);
-	return 0;
+
+	/* Replays REGISTER and UP for netdevs that already exist */
+	priv->nb.notifier_call = etherlight_netdev_event;
+	ret = register_netdevice_notifier(&priv->nb);
+	if (ret)
+		return dev_err_probe(&client->dev, ret, "failed to register netdev notifier\n");
+
+	return devm_add_action_or_reset(&client->dev, etherlight_netdev_unregister, priv);
 }
 
 static const struct of_device_id etherlight_of_match[] = {
@@ -570,6 +748,7 @@ static struct i2c_driver etherlight_driver = {
 	.driver = {
 		.name = "leds-ubnt-etherlighting",
 		.of_match_table = etherlight_of_match,
+		.dev_groups = etherlight_groups,
 	},
 	.probe = etherlight_probe,
 };

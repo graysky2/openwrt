@@ -57,12 +57,13 @@
 			boot-mode-gpios = <&gpio2 0 GPIO_ACTIVE_HIGH>;
 			reset-gpios = <&gpio2 7 GPIO_ACTIVE_LOW>;
 
-		#define ETHERLIGHTING_PORT(port) \
-			led@port { \
-				reg = <port>; \
+		#define ETHERLIGHTING_PORT(n) \
+			led@n { \
+				reg = <n>; \
 				color = <LED_COLOR_ID_MULTI>; \
 				function = LED_FUNCTION_LAN; \
-				function-enumerator = <(port + 1)>; \
+				function-enumerator = <(n + 1)>; \
+				trigger-sources = <&port##n>; \
 				#address-cells = <1>; \
 				#size-cells = <0>; \
 				led@0 { \

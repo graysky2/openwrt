@@ -213,6 +213,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <1>;
+				trigger-sources = <&port0>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -227,6 +228,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <2>;
+				trigger-sources = <&port8>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -241,6 +243,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <3>;
+				trigger-sources = <&port16>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -255,6 +258,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <4>;
+				trigger-sources = <&port24>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -269,6 +273,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <5>;
+				trigger-sources = <&port32>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -283,6 +288,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <6>;
+				trigger-sources = <&port40>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -297,6 +303,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <7>;
+				trigger-sources = <&port48>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -311,6 +318,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <8>;
+				trigger-sources = <&port50>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -325,6 +333,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <9>;
+				trigger-sources = <&port54>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 
@@ -339,6 +348,7 @@
 				color = <LED_COLOR_ID_MULTI>;
 				function = LED_FUNCTION_LAN;
 				function-enumerator = <10>;
+				trigger-sources = <&port55>;
 				#address-cells = <1>;
 				#size-cells = <0>;
 

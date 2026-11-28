@@ -1,6 +1,6 @@
 --- a/drivers/leds/rgb/Kconfig
 +++ b/drivers/leds/rgb/Kconfig
-@@ -75,4 +75,18 @@ config LEDS_MT6370_RGB
+@@ -75,4 +75,19 @@ config LEDS_MT6370_RGB
  	  This driver can also be built as a module. If so, the module
  	  will be called "leds-mt6370-rgb".
  
@@ -8,6 +8,7 @@
 +	tristate "LED support for Ubiquiti EtherLighting port status LEDs"
 +	depends on I2C
 +	depends on OF
++	depends on NET
 +	select CRC8
 +	help
 +	  This option enables support for the per-port RGBW status LEDs
