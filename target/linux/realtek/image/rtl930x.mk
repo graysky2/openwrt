@@ -380,7 +380,7 @@ define Device/ubnt_usw-pro-max-16-poe
   DEVICE_VENDOR := Ubiquiti
   DEVICE_MODEL := UniFi USW Pro Max 16 PoE
   IMAGE_SIZE := 30912k
-  DEVICE_PACKAGES := kmod-hwmon-adt7475 kmod-pse-realtek-mcu-i2c
+  DEVICE_PACKAGES := kmod-hwmon-adt7475 kmod-pse-realtek-mcu-i2c kmod-leds-ubnt-etherlighting
   $(Device/kernel-lzma)
 endef
 TARGET_DEVICES += ubnt_usw-pro-max-16-poe
@@ -390,7 +390,7 @@ define Device/ubnt_usw-pro-max-24-poe
   DEVICE_VENDOR := Ubiquiti
   DEVICE_MODEL := UniFi USW Pro Max 24 PoE
   IMAGE_SIZE := 30912k
-  DEVICE_PACKAGES := kmod-hwmon-adt7475 kmod-pse-realtek-mcu-i2c
+  DEVICE_PACKAGES := kmod-hwmon-adt7475 kmod-pse-realtek-mcu-i2c kmod-leds-ubnt-etherlighting
   $(Device/kernel-lzma)
 endef
 TARGET_DEVICES += ubnt_usw-pro-max-24-poe

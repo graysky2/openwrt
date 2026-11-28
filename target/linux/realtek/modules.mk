@@ -56,3 +56,19 @@ define KernelPackage/hasivo-mcu-sensor/description
 endef
 
 $(eval $(call KernelPackage,hasivo-mcu-sensor))
+
+define KernelPackage/leds-ubnt-etherlighting
+  SUBMENU:=LED modules
+  TITLE:=Ubiquiti Etherlighting port LEDs
+  KCONFIG:=CONFIG_LEDS_UBNT_ETHERLIGHTING
+  FILES:=$(LINUX_DIR)/drivers/leds/rgb/leds-ubnt-etherlighting.ko
+  DEPENDS:=@TARGET_realtek +kmod-lib-crc8
+  AUTOLOAD:=$(call AutoProbe,leds-ubnt-etherlighting)
+endef
+
+define KernelPackage/leds-ubnt-etherlighting/description
+ Driver for the Etherlighting MCU that drives the per-port RGBW LEDs on
+ Ubiquiti UniFi switches.
+endef
+
+$(eval $(call KernelPackage,leds-ubnt-etherlighting))
