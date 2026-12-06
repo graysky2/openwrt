@@ -54,10 +54,11 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  obj-$(CONFIG_NVMEM_LAYOUT_ASCII_ENV) += ascii-env.o
 --- /dev/null
 +++ b/drivers/nvmem/layouts/adtran.c
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,136 @@
 +// SPDX-License-Identifier: GPL-2.0
 +#include <linux/ctype.h>
 +#include <linux/etherdevice.h>
++#include <linux/hex.h>
 +#include <linux/nvmem-consumer.h>
 +#include <linux/nvmem-provider.h>
 +#include <linux/of.h>
