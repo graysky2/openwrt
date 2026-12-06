@@ -46,7 +46,7 @@ Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
  		.cap_bit = MTK_ETH_MUX_GMAC2_TO_2P5GPHY,
 --- a/drivers/net/ethernet/mediatek/mtk_eth_soc.c
 +++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.c
-@@ -792,10 +792,16 @@ static void mtk_set_queue_speed(struct m
+@@ -793,10 +793,16 @@ static void mtk_set_queue_speed(struct m
  		return;
  
  	val = MTK_QTX_SCH_MIN_RATE_EN |
@@ -66,7 +66,7 @@ Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
  	if (mtk_is_netsys_v1(eth))
  		val |= MTK_QTX_SCH_LEAKY_BUCKET_EN;
  
-@@ -822,6 +828,30 @@ static void mtk_set_queue_speed(struct m
+@@ -823,6 +829,30 @@ static void mtk_set_queue_speed(struct m
  		default:
  			break;
  		}
@@ -97,7 +97,7 @@ Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
  	} else {
  		switch (speed) {
  		case SPEED_10:
-@@ -903,7 +933,7 @@ static void mtk_xgdm_mac_link_up(struct
+@@ -904,7 +934,7 @@ static void mtk_xgdm_mac_link_up(struct
  		return;
  
  	/* Eliminate the interference(before link-up) caused by PHY noise */
@@ -126,7 +126,7 @@ Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
  			if (mtk_is_netsys_v1(eth))
  				val |= MTK_QTX_SCH_LEAKY_BUCKET_EN;
  			mtk_w32(eth, val, soc->reg_map->qdma.qtx_sch + ofs);
-@@ -6117,6 +6153,37 @@ static const struct mtk_soc_data mt7986_
+@@ -6124,6 +6160,37 @@ static const struct mtk_soc_data mt7986_
  	},
  };
  
@@ -164,7 +164,7 @@ Signed-off-by: Bo-Cun Chen <bc-bocun.chen@mediatek.com>
  static const struct mtk_soc_data mt7988_data = {
  	.reg_map = &mt7988_reg_map,
  	.ana_rgc3 = 0x128,
-@@ -6179,6 +6246,7 @@ const struct of_device_id of_mtk_match[]
+@@ -6186,6 +6253,7 @@ const struct of_device_id of_mtk_match[]
  	{ .compatible = "mediatek,mt7629-eth", .data = &mt7629_data },
  	{ .compatible = "mediatek,mt7981-eth", .data = &mt7981_data },
  	{ .compatible = "mediatek,mt7986-eth", .data = &mt7986_data },
