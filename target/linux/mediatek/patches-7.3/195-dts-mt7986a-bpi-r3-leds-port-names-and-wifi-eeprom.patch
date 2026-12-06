@@ -10,10 +10,20 @@ the built-in WiFi EEPROM from the factory partition.
 
 Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 ---
+--- a/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-nor.dtso
++++ b/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-nor.dtso
+@@ -55,6 +55,7 @@
+ 			partition@c00000 {
+ 				label = "fit";
+ 				reg = <0xc00000 0x1400000>;
++				compatible = "denx,fit";
+ 			};
+ 		};
+ 	};
 --- a/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3.dts
 +++ b/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3.dts
-@@ -23,6 +23,10 @@
- 		serial0 = &uart0;
+@@ -25,6 +25,10 @@
+ 		serial2 = &uart2;
  		ethernet0 = &gmac0;
  		ethernet1 = &gmac1;
 +		led-boot = &green_led;
@@ -23,7 +33,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  	};
  
  	chosen {
-@@ -415,27 +419,27 @@
+@@ -417,27 +421,27 @@
  
  		port@1 {
  			reg = <1>;
@@ -56,7 +66,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  			phy-mode = "2500base-x";
  			sfp = <&sfp2>;
  			managed = "in-band-status";
-@@ -486,9 +490,137 @@
+@@ -488,9 +492,137 @@
  
  &wifi {
  	status = "okay";
@@ -196,13 +206,3 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  	led {
  		led-active-low;
---- a/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-nor.dtso
-+++ b/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-nor.dtso
-@@ -55,6 +55,7 @@
- 			partition@c00000 {
- 				label = "fit";
- 				reg = <0xc00000 0x1400000>;
-+				compatible = "denx,fit";
- 			};
- 		};
- 	};

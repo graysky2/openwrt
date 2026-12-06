@@ -29,7 +29,7 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
 ---
 --- a/drivers/net/phy/as21xxx.c
 +++ b/drivers/net/phy/as21xxx.c
-@@ -781,6 +781,34 @@ static int as21xxx_read_c22_lpa(struct p
+@@ -833,12 +833,39 @@ static int as21xxx_read_c22_lpa(struct p
  	return 0;
  }
  
@@ -64,19 +64,21 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
  static int as21xxx_read_status(struct phy_device *phydev)
  {
  	int bmcr, old_link = phydev->link;
-@@ -805,12 +833,18 @@ static int as21xxx_read_status(struct ph
- 			mii_stat1000_mod_linkmode_lpa_t(phydev->lp_advertising,
- 							0);
- 			mii_lpa_mod_linkmode_lpa_t(phydev->lp_advertising, 0);
-+			mii_10gbt_stat_mod_linkmode_lpa_t(phydev->lp_advertising,
-+							  0);
- 			return 0;
- 		}
+ 	int speed;
+ 	int ret;
+-	int val;
  
- 		ret = as21xxx_read_c22_lpa(phydev);
+ 	ret = as21xxx_read_link(phydev, &bmcr);
+ 	if (ret)
+@@ -869,11 +896,9 @@ static int as21xxx_read_status(struct ph
  		if (ret)
  			return ret;
-+
+ 
+-		val = phy_read_mmd(phydev, MDIO_MMD_AN, MDIO_AN_10GBT_STAT);
+-		if (val < 0)
+-			return val;
+-
+-		mii_10gbt_stat_mod_linkmode_lpa_t(phydev->lp_advertising, val);
 +		ret = as21xxx_read_ng_lpa(phydev);
 +		if (ret)
 +			return ret;
