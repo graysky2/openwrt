@@ -28,6 +28,23 @@ Combine the following patches without changing their final source:
 
 Signed-off-by: Shi Jiayang <shi05275@163.com>
 ---
+--- a/Documentation/devicetree/bindings/net/pcs/mediatek,usxgmii.yaml
++++ b/Documentation/devicetree/bindings/net/pcs/mediatek,usxgmii.yaml
+@@ -36,6 +36,14 @@ properties:
+     items:
+       - description: XFI reset
+ 
++  mediatek,force-fixed-10g:
++    type: boolean
++    description:
++      The USXGMII link runs at a fixed 10G without in-band autonegotiation,
++      as on a trunk to an external switch. The PCS then polls the link and
++      reconfigures the SerDes until it comes up with a valid equalizer
++      setting.
++
+ required:
+   - compatible
+   - reg
 --- a/drivers/net/pcs/pcs-mtk-usxgmii.c
 +++ b/drivers/net/pcs/pcs-mtk-usxgmii.c
 @@ -16,6 +16,7 @@
@@ -324,59 +341,6 @@ Signed-off-by: Shi Jiayang <shi05275@163.com>
  	mpcs->fwnode = fwnode_handle_get(dev_fwnode(dev));
  
  	__set_bit(PHY_INTERFACE_MODE_5GBASER, mpcs->pcs.supported_interfaces);
---- /dev/null
-+++ b/include/linux/phy/phy-mtk-xfi-tphy.h
-@@ -0,0 +1,33 @@
-+/* SPDX-License-Identifier: GPL-2.0 */
-+/*
-+ * Copyright (C) 2025 MediaTek Inc.
-+ */
-+
-+#ifndef __LINUX_PHY_MTK_XFI_TPHY_H
-+#define __LINUX_PHY_MTK_XFI_TPHY_H
-+
-+#include <linux/clk.h>
-+#include <linux/types.h>
-+
-+struct device;
-+struct reset_control;
-+
-+#define MTK_XFI_TPHY_NUM_CLOCKS		2
-+
-+/**
-+ * struct mtk_xfi_tphy - run-time data of the XFI phy instance
-+ * @base: IO memory area to access phy registers.
-+ * @dev: Kernel device used to output prefixed debug info.
-+ * @reset: Reset control corresponding to the phy instance.
-+ * @clocks: All clocks required for the phy to operate.
-+ * @da_war: Enables work-around for 10GBase-R mode.
-+ */
-+struct mtk_xfi_tphy {
-+	void __iomem		*base;
-+	struct device		*dev;
-+	struct reset_control	*reset;
-+	struct clk_bulk_data	clocks[MTK_XFI_TPHY_NUM_CLOCKS];
-+	bool			da_war;
-+};
-+
-+#endif /* __LINUX_PHY_MTK_XFI_TPHY_H */
---- a/Documentation/devicetree/bindings/net/pcs/mediatek,usxgmii.yaml
-+++ b/Documentation/devicetree/bindings/net/pcs/mediatek,usxgmii.yaml
-@@ -36,6 +36,14 @@ properties:
-     items:
-       - description: XFI reset
- 
-+  mediatek,force-fixed-10g:
-+    type: boolean
-+    description:
-+      The USXGMII link runs at a fixed 10G without in-band autonegotiation,
-+      as on a trunk to an external switch. The PCS then polls the link and
-+      reconfigures the SerDes until it comes up with a valid equalizer
-+      setting.
-+
- required:
-   - compatible
-   - reg
 --- a/drivers/phy/mediatek/phy-mtk-xfi-tphy.c
 +++ b/drivers/phy/mediatek/phy-mtk-xfi-tphy.c
 @@ -18,11 +18,10 @@
@@ -415,3 +379,39 @@ Signed-off-by: Shi Jiayang <shi05275@163.com>
   * mtk_xfi_tphy_setup() - Setup phy for specified interface mode.
   * @xfi_tphy: XFI phy instance.
   * @interface: Ethernet interface mode
+--- /dev/null
++++ b/include/linux/phy/phy-mtk-xfi-tphy.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (C) 2025 MediaTek Inc.
++ */
++
++#ifndef __LINUX_PHY_MTK_XFI_TPHY_H
++#define __LINUX_PHY_MTK_XFI_TPHY_H
++
++#include <linux/clk.h>
++#include <linux/types.h>
++
++struct device;
++struct reset_control;
++
++#define MTK_XFI_TPHY_NUM_CLOCKS		2
++
++/**
++ * struct mtk_xfi_tphy - run-time data of the XFI phy instance
++ * @base: IO memory area to access phy registers.
++ * @dev: Kernel device used to output prefixed debug info.
++ * @reset: Reset control corresponding to the phy instance.
++ * @clocks: All clocks required for the phy to operate.
++ * @da_war: Enables work-around for 10GBase-R mode.
++ */
++struct mtk_xfi_tphy {
++	void __iomem		*base;
++	struct device		*dev;
++	struct reset_control	*reset;
++	struct clk_bulk_data	clocks[MTK_XFI_TPHY_NUM_CLOCKS];
++	bool			da_war;
++};
++
++#endif /* __LINUX_PHY_MTK_XFI_TPHY_H */
