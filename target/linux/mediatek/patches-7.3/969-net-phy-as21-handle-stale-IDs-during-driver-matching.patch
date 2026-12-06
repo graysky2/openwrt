@@ -31,7 +31,7 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
 ---
 --- a/drivers/net/phy/as21xxx.c
 +++ b/drivers/net/phy/as21xxx.c
-@@ -900,30 +900,112 @@ static int as21xxx_led_polarity_set(stru
+@@ -958,30 +958,112 @@ static int as21xxx_led_polarity_set(stru
  			      mask, val);
  }
  

@@ -31,7 +31,7 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
  
  #define PHY_ID_AS21XXX			0x75009410
  /* AS21xxx ID Legend
-@@ -662,11 +665,12 @@ static int as21xxx_probe(struct phy_devi
+@@ -664,11 +667,12 @@ static int as21xxx_probe(struct phy_devi
  		return ret;
  
  	/* Enable PTP clk if not already Enabled */
@@ -48,7 +48,7 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
  	return aeon_dpc_ra_enable(phydev);
  }
  
-@@ -682,26 +686,13 @@ static int as21xxx_read_link(struct phy_
+@@ -734,27 +738,13 @@ static int as21xxx_read_link(struct phy_
  	if (*bmcr < 0)
  		return *bmcr;
  
@@ -57,6 +57,7 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
 -	 */
 -	if (*bmcr & BMCR_ANRESTART) {
 -		phydev->link = 0;
+-		phydev->autoneg_complete = 0;
 -		return 0;
 -	}
 -
@@ -79,7 +80,7 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
  
  	return 0;
  }
-@@ -961,6 +952,27 @@ out_unlock:
+@@ -1019,6 +1009,27 @@ out_unlock:
  	return ret;
  }
  
@@ -107,87 +108,87 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
  static int as21xxx_match_phy_device(struct phy_device *phydev,
  				    const struct phy_driver *phydrv)
  {
-@@ -1112,6 +1124,8 @@ static struct phy_driver as21xxx_drivers
+@@ -1170,6 +1181,8 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21011JB1),
  		.name		= "Aeonsemi AS21011JB1",
  		.probe		= as21xxx_probe,
 +		.get_features	= as21xxx_get_features,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1126,6 +1140,8 @@ static struct phy_driver as21xxx_drivers
+@@ -1185,6 +1198,8 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21011PB1),
  		.name		= "Aeonsemi AS21011PB1",
  		.probe		= as21xxx_probe,
 +		.get_features	= as21xxx_get_features,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1140,6 +1156,8 @@ static struct phy_driver as21xxx_drivers
+@@ -1200,6 +1215,8 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21010PB1),
  		.name		= "Aeonsemi AS21010PB1",
  		.probe		= as21xxx_probe,
 +		.get_features	= as21xxx_get_features,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1154,6 +1172,8 @@ static struct phy_driver as21xxx_drivers
+@@ -1215,6 +1232,8 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21010JB1),
  		.name		= "Aeonsemi AS21010JB1",
  		.probe		= as21xxx_probe,
 +		.get_features	= as21xxx_get_features,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1168,6 +1188,7 @@ static struct phy_driver as21xxx_drivers
+@@ -1230,6 +1249,7 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21210PB1),
  		.name		= "Aeonsemi AS21210PB1",
  		.probe		= as21xxx_probe,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1182,6 +1203,7 @@ static struct phy_driver as21xxx_drivers
+@@ -1245,6 +1265,7 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21510JB1),
  		.name		= "Aeonsemi AS21510JB1",
  		.probe		= as21xxx_probe,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1196,6 +1218,7 @@ static struct phy_driver as21xxx_drivers
+@@ -1260,6 +1281,7 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21510PB1),
  		.name		= "Aeonsemi AS21510PB1",
  		.probe		= as21xxx_probe,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1210,6 +1233,7 @@ static struct phy_driver as21xxx_drivers
+@@ -1275,6 +1297,7 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21511JB1),
  		.name		= "Aeonsemi AS21511JB1",
  		.probe		= as21xxx_probe,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1224,6 +1248,7 @@ static struct phy_driver as21xxx_drivers
+@@ -1290,6 +1313,7 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21210JB1),
  		.name		= "Aeonsemi AS21210JB1",
  		.probe		= as21xxx_probe,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
-@@ -1238,6 +1263,7 @@ static struct phy_driver as21xxx_drivers
+@@ -1305,6 +1329,7 @@ static struct phy_driver as21xxx_drivers
  		PHY_ID_MATCH_EXACT(PHY_ID_AS21511PB1),
  		.name		= "Aeonsemi AS21511PB1",
  		.probe		= as21xxx_probe,
 +		.config_init	= as21xxx_config_init,
  		.match_phy_device = as21xxx_match_phy_device,
+ 		.config_aneg	= as21xxx_config_aneg,
  		.read_status	= as21xxx_read_status,
- 		.read_mmd	= as21xxx_read_mmd,
