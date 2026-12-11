@@ -23,6 +23,12 @@ PKG_SOURCE:=backports-$(PKG_SOURCE_VERSION).tar.zst
 PKG_BUILD_DIR:=$(KERNEL_BUILD_DIR)/$(if $(BUILD_VARIANT),$(PKG_NAME)-$(BUILD_VARIANT)/)backports-$(PKG_SOURCE_VERSION)
 PKG_BUILD_PARALLEL:=1
 
+MTK_WIFI_FEED:=$(TOPDIR)/feeds/softmac_mac80211
+ifneq ($(wildcard $(MTK_WIFI_FEED)),)
+PKG_FILE_DEPENDS:=$(wildcard $(MTK_WIFI_FEED)/*)
+PKG_UNPACK=mkdir -p $(PKG_BUILD_DIR) && tar -C $(MTK_WIFI_FEED) --exclude=.git -cf - . | tar -C $(PKG_BUILD_DIR) -xf -
+endif
+
 PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
 
 PKG_DRIVERS = \
