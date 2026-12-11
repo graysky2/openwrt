@@ -1,0 +1,78 @@
+From 5e98a2e5cbb4500a938bce1e80c90661e0e7212c Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 11 Dec 2026 06:14:14 -0500
+Subject: [PATCH 2/2] debugs: better debug logging from mediatek
+
+Adapted from MediaTek's own driver repo, softmac_mt76 (branch mp4.3-6.12).
+Firmware command (UNI_CMD_MURU_DBG_INFO, tag 0x18), The item range 256
+to 267 and the idea of switching them on with binary firmware logging.
+These are in mt7996_mcu_muru_dbg_info() in mt7996/mtk_mcu.c and
+mt7996_fw_debug_muru_set() in mt7996/debugfs.c.
+
+This could be useful due to making the firmware log its own MU scheduler
+state. A capture taken across the bug collapse could show what the
+scheduler did when the downlink dropped.
+---
+ mt7996/debugfs.c | 37 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 37 insertions(+)
+
+--- a/mt7996/debugfs.c
++++ b/mt7996/debugfs.c
+@@ -362,6 +362,38 @@ remove_buf_file_cb(struct dentry *f)
+ 	return 0;
+ }
+ 
++/* Ask the firmware to log its MU scheduler state (items 256..267, the set MediaTek's own driver enables together with binary fw logging). */
++static int
++mt7996_fw_debug_muru_set(struct mt7996_dev *dev, bool enable)
++{
++	struct {
++		u8 __rsv1[4];
++
++		__le16 tag;
++		__le16 len;
++
++		__le16 item;
++		u8 __rsv2[2];
++		__le32 value;
++	} __packed req = {
++		.tag = cpu_to_le16(0x18), /* UNI_CMD_MURU_DBG_INFO */
++		.len = cpu_to_le16(sizeof(req) - 4),
++		.value = cpu_to_le32(enable),
++	};
++	u16 item;
++	int ret;
++
++	for (item = 256; item <= 267; item++) {
++		req.item = cpu_to_le16(item);
++		ret = mt76_mcu_send_msg(&dev->mt76, MCU_WM_UNI_CMD(MURU), &req,
++					sizeof(req), true);
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
+ static int
+ mt7996_fw_debug_bin_set(void *data, u64 val)
+ {
+@@ -370,6 +402,7 @@ mt7996_fw_debug_bin_set(void *data, u64
+ 		.remove_buf_file = remove_buf_file_cb,
+ 	};
+ 	struct mt7996_dev *dev = data;
++	int ret;
+ 
+ 	if (!dev->relay_fwlog)
+ 		dev->relay_fwlog = relay_open("fwlog_data", dev->debugfs_dir,
+@@ -381,6 +414,10 @@ mt7996_fw_debug_bin_set(void *data, u64
+ 
+ 	relay_reset(dev->relay_fwlog);
+ 
++	ret = mt7996_fw_debug_muru_set(dev, val & BIT(0));
++	if (ret)
++		return ret;
++
+ 	return mt7996_fw_debug_wm_set(dev, dev->fw_debug_wm);
+ }
+ 
