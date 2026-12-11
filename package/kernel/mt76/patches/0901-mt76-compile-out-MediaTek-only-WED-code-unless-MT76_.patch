@@ -1,0 +1,280 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 11 Dec 2026 19:40:32 +0000
+Subject: [PATCH 901/901] mt76: compile out MediaTek-only WED code unless
+ MT76_MTK_WED_EXT
+
+That code needs MediaTek's out-of-tree WED kernel patches. Without them WED
+never attaches, so the guarded paths are dead, matching wed_enable=0.
+---
+ dma.c                |  4 ++++
+ mt76.h               |  9 +++++++++
+ mt7996/dma.c         | 17 ++++++++++++++++-
+ mt7996/mac.c         |  2 ++
+ mt7996/main.c        |  2 +-
+ mt7996/mmio.c        |  6 ++++--
+ mt7996/mt7996.h      |  4 ++--
+ mt7996/mtk_debugfs.c |  2 ++
+ wed.c                |  2 ++
+ 9 files changed, 42 insertions(+), 6 deletions(-)
+
+diff --git a/dma.c b/dma.c
+index 74294958..6689f003 100644
+--- a/dma.c
++++ b/dma.c
+@@ -573,12 +573,14 @@ mt76_dma_get_buf(struct mt76_dev *dev, struct mt76_queue *q, int idx,
+ 		t->ptr = NULL;
+ 
+ 		mt76_put_rxwi(dev, t);
++#ifdef MT76_MTK_WED_EXT
+ 		/* only wed v2 rx path handle by wo */
+ 		if (drop && dev->mmio.wed.version == MTK_WED_HW_V2) {
+ 			*drop |= !!(buf1 & MT_DMA_CTL_WO_DROP);
+ 			if (buf1 & MT_DMA_CTL_WO_DROP)
+ 				mt76_dbg_record_rx_stats_q(q, MT_RX_DROP_DMAD_WO_FRAG);
+ 		}
++#endif
+ 	} else {
+ 		dma_sync_single_for_cpu(dev->dma_dev, e->dma_addr[0],
+ 				SKB_WITH_OVERHEAD(q->buf_size),
+@@ -638,10 +640,12 @@ mt76_dma_dequeue(struct mt76_dev *dev, struct mt76_queue *q, bool flush,
+ 			q->desc[idx].ctrl |= cpu_to_le32(MT_DMA_CTL_DMA_DONE);
+ 		else if (!(q->desc[idx].ctrl & cpu_to_le32(MT_DMA_CTL_DMA_DONE)))
+ 			return NULL;
++#ifdef MT76_MTK_WED_EXT
+ 		else if (dev->mmio.wed.version > MTK_WED_HW_V2 &&
+ 			 mt76_queue_is_wed_tx_free(q) &&
+ 			 !(q->desc[idx].ctrl & cpu_to_le32(MT_DMA_CTL_M_DONE)))
+ 			return NULL;
++#endif
+ 	}
+ done:
+ 	q->tail = (q->tail + 1) % q->ndesc;
+diff --git a/mt76.h b/mt76.h
+index 9deebb0f..0b75e6f5 100644
+--- a/mt76.h
++++ b/mt76.h
+@@ -19,6 +19,15 @@
+ #include "airoha_offload.h"
+ #endif
+ #include <linux/soc/mediatek/mtk_wed.h>
++/*
++ * Parts of the WED code use MediaTek's out-of-tree kernel WED API
++ * (999-wed-* patches). Define MT76_MTK_WED_EXT only when building
++ * against such a kernel. Without it that code is compiled out and WED
++ * never attaches, same as wed_enable=0.
++ */
++#if !IS_ENABLED(CONFIG_NET_MEDIATEK_SOC_WED)
++#undef MT76_MTK_WED_EXT
++#endif
+ #include <net/netlink.h>
+ #include <net/mac80211.h>
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(6,6,0)
+diff --git a/mt7996/dma.c b/mt7996/dma.c
+index 6e595ef8..fd6f1059 100644
+--- a/mt7996/dma.c
++++ b/mt7996/dma.c
+@@ -45,7 +45,9 @@ static int mt7996_poll_tx(struct napi_struct *napi, int budget)
+ 
+ static void mt7996_dma_config(struct mt7996_dev *dev)
+ {
++#ifdef MT76_MTK_WED_EXT
+ 	struct mtk_wed_device *wed = &dev->mt76.mmio.wed;
++#endif
+ 
+ #define Q_CONFIG(q, wfdma, int, id) do {		\
+ 	if (wfdma)					\
+@@ -129,6 +131,7 @@ static void mt7996_dma_config(struct mt7996_dev *dev)
+ 	}
+ 
+ 	/* wed rx queue */
++#ifdef MT76_MTK_WED_EXT
+ 	if (mtk_wed_device_active(wed) && wed->version == MTK_WED_HW_V3_1) {
+ 		/* For mt7996, there is not enough Rx ring and thus we use Tx ring instead */
+ 		if (is_mt7996(&dev->mt76))
+@@ -138,6 +141,7 @@ static void mt7996_dma_config(struct mt7996_dev *dev)
+ 			RXQ_CONFIG(MT_RXQ_WED_RX_DATA, WFDMA0, MT_INT_RX_DONE_WED_RX_DATA,
+ 				   MT7996_RXQ_WED_RX_DATA);
+ 	}
++#endif
+ 
+ 	/* data tx queue */
+ 	if (is_mt7996(&dev->mt76)) {
+@@ -376,8 +380,10 @@ void mt7996_dma_start(struct mt7996_dev *dev, bool reset, bool wed_reset)
+ 	if (mtk_wed_device_active(wed) && wed_reset) {
+ 		u32 wed_irq_mask = irq_mask;
+ 
++#ifdef MT76_MTK_WED_EXT
+ 		if (wed->version == MTK_WED_HW_V3_1)
+ 			wed_irq_mask |= MT_INT_RX(MT_RXQ_WED_RX_DATA);
++#endif
+ 
+ 		mt76_wr(dev, MT_INT_MASK_CSR, wed_irq_mask);
+ 		mtk_wed_device_start(wed, wed_irq_mask);
+@@ -666,8 +672,10 @@ void mt7996_dma_rro_start(struct mt7996_dev *dev)
+ 		irq_mask = dev->mt76.mmio.irqmask |
+ 			   MT_INT_TX_DONE_BAND2;
+ 
++#ifdef MT76_MTK_WED_EXT
+ 		if (dev->mt76.mmio.wed.version == MTK_WED_HW_V3_1)
+ 			irq_mask |= MT_INT_RX(MT_RXQ_WED_RX_DATA);
++#endif
+ 
+ 		mt76_wr(dev, MT_INT_MASK_CSR, irq_mask);
+ 		mtk_wed_device_start_hw_rro(&dev->mt76.mmio.wed, irq_mask,
+@@ -779,11 +787,13 @@ int mt7996_dma_init(struct mt7996_dev *dev)
+ 		return ret;
+ 
+ 	/* rx data queue for band0 and mt7996 band1 */
++#ifdef MT76_MTK_WED_EXT
+ 	if (mtk_wed_device_active(wed) && mtk_wed_get_rx_capa(wed) &&
+ 	    wed->version != MTK_WED_HW_V3_1) {
+ 		dev->mt76.q_rx[MT_RXQ_MAIN].flags = MT_WED_Q_RX(0);
+ 		dev->mt76.q_rx[MT_RXQ_MAIN].wed = wed;
+ 	}
++#endif
+ 
+ 	ret = mt76_queue_alloc(dev, &dev->mt76.q_rx[MT_RXQ_MAIN],
+ 			       MT_RXQ_ID(MT_RXQ_MAIN),
+@@ -793,6 +803,7 @@ int mt7996_dma_init(struct mt7996_dev *dev)
+ 	if (ret)
+ 		return ret;
+ 
++#ifdef MT76_MTK_WED_EXT
+ 	if (mtk_wed_device_active(wed) && mtk_wed_get_rx_capa(wed) &&
+ 	    wed->version == MTK_WED_HW_V3_1) {
+ 		dev->mt76.q_rx[MT_RXQ_WED_RX_DATA].flags = MT_WED_Q_RX(0);
+@@ -884,14 +895,18 @@ int mt7996_dma_init(struct mt7996_dev *dev)
+ 				       MT_RXQ_RING_BASE(MT_RXQ_BAND2_WA));
+ 		if (ret)
+ 			return ret;
+-	} else if (mt7996_band_valid(dev, MT_BAND1)) {
++	} else
++#endif
++	if (mt7996_band_valid(dev, MT_BAND1)) {
+ 		/* rx data queue for mt7992 band1 */
+ 		rx_base = MT_RXQ_RING_BASE(MT_RXQ_BAND1) + hif1_ofs;
++#ifdef MT76_MTK_WED_EXT
+ 		if (mtk_wed_device_active(wed) && mtk_wed_get_rx_capa(wed) &&
+ 		    wed->version != MTK_WED_HW_V3_1) {
+ 			dev->mt76.q_rx[MT_RXQ_BAND1].flags = MT_WED_Q_RX(1);
+ 			dev->mt76.q_rx[MT_RXQ_BAND1].wed = wed;
+ 		}
++#endif
+ 
+ 		ret = mt76_queue_alloc(dev, &dev->mt76.q_rx[MT_RXQ_BAND1],
+ 				       MT_RXQ_ID(MT_RXQ_BAND1),
+diff --git a/mt7996/mac.c b/mt7996/mac.c
+index 46e4f29b..359fa764 100644
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -323,9 +323,11 @@ mt7996_wed_check_ppe(struct mt7996_dev *dev, struct mt76_queue *q,
+ 	wdev = ieee80211_vif_to_wdev(vif);
+ 	skb->dev = wdev->netdev;
+ 
++#ifdef MT76_MTK_WED_EXT
+ 	mtk_wed_device_ppe_check(&dev->mt76.mmio.wed, skb,
+ 				 FIELD_GET(MT_DMA_PPE_CPU_REASON, info),
+ 				 FIELD_GET(MT_DMA_PPE_ENTRY, info));
++#endif
+ }
+ 
+ static int
+diff --git a/mt7996/main.c b/mt7996/main.c
+index 4e460cc8..90eb7b9a 100644
+--- a/mt7996/main.c
++++ b/mt7996/main.c
+@@ -3002,7 +3002,7 @@ mt7996_net_fill_forward_path(struct ieee80211_hw *hw,
+ 			     struct net_device_path_ctx *ctx,
+ 			     struct net_device_path *path)
+ {
+-#ifdef CONFIG_NET_MEDIATEK_SOC_WED
++#ifdef MT76_MTK_WED_EXT
+ 	struct mt7996_vif *mvif = (struct mt7996_vif *)vif->drv_priv;
+ 	struct mt7996_sta *msta = (struct mt7996_sta *)sta->drv_priv;
+ 	struct mt7996_dev *dev = mt7996_hw_dev(hw);
+diff --git a/mt7996/mmio.c b/mt7996/mmio.c
+index deb5aa94..67492c0e 100644
+--- a/mt7996/mmio.c
++++ b/mt7996/mmio.c
+@@ -452,7 +452,7 @@ static u32 mt7996_rmw(struct mt76_dev *mdev, u32 offset, u32 mask, u32 val)
+ 	return val;
+ }
+ 
+-#ifdef CONFIG_NET_MEDIATEK_SOC_WED
++#ifdef MT76_MTK_WED_EXT
+ static int mt7996_mmio_wed_reset(struct mtk_wed_device *wed)
+ {
+ 	struct mt76_dev *mdev = container_of(wed, struct mt76_dev, mmio.wed);
+@@ -496,7 +496,7 @@ out:
+ int mt7996_mmio_wed_init(struct mt7996_dev *dev, void *pdev_ptr,
+ 			 bool hif2, int *irq)
+ {
+-#ifdef CONFIG_NET_MEDIATEK_SOC_WED
++#ifdef MT76_MTK_WED_EXT
+ 	struct mtk_wed_device *wed = &dev->mt76.mmio.wed;
+ 	struct pci_dev *pci_dev = pdev_ptr;
+ 	u32 hif1_ofs;
+@@ -720,6 +720,8 @@ int mt7996_mmio_wed_init(struct mt7996_dev *dev, void *pdev_ptr,
+ 
+ 	return 1;
+ #else
++	/* WED can't attach without MT76_MTK_WED_EXT: same as wed_enable=0 */
++	dev->mt76.rx_token_size = mt7996_has_hwrro(dev) ? 32768 : 0;
+ 	return 0;
+ #endif
+ }
+diff --git a/mt7996/mt7996.h b/mt7996/mt7996.h
+index eca6bab1..7bcf9ee2 100644
+--- a/mt7996/mt7996.h
++++ b/mt7996/mt7996.h
+@@ -1617,12 +1617,12 @@ static inline int mt7996_npu_rx_queues_init(struct mt7996_dev *dev)
+ 
+ static inline void mt7996_set_pse_drop(struct mt7996_dev *dev, bool enable)
+ {
+-#ifdef CONFIG_NET_MEDIATEK_SOC_WED
++#ifdef MT76_MTK_WED_EXT
+ 	if (!is_mt7996(&dev->mt76) || !mtk_wed_device_active(&dev->mt76.mmio.wed))
+ 		return;
+ 
+ 	mtk_wed_device_ppe_drop(&dev->mt76.mmio.wed, enable);
+-#endif /* CONFIG_NET_MEDIATEK_SOC_WED */
++#endif /* MT76_MTK_WED_EXT */
+ }
+ 
+ #ifdef CONFIG_MTK_VENDOR
+diff --git a/mt7996/mtk_debugfs.c b/mt7996/mtk_debugfs.c
+index ce2a48c8..feef8a2b 100644
+--- a/mt7996/mtk_debugfs.c
++++ b/mt7996/mtk_debugfs.c
+@@ -4514,10 +4514,12 @@ mt7996_rx_drop_show(struct seq_file *s, void *data)
+ 	struct mt76_queue *q[2];
+ 	int i = 0;
+ 
++#ifdef MT76_MTK_WED_EXT
+ 	if (mtk_wed_device_active(&mdev->mmio.wed) &&
+ 	    mdev->mmio.wed.version == MTK_WED_HW_V3_1)
+ 		q[0] = &mdev->q_rx[MT_RXQ_WED_RX_DATA];
+ 	else
++#endif
+ 		q[0] = &mdev->q_rx[MT_RXQ_MAIN];
+ 
+ 	q[1] = is_mt7996(mdev) ? &mdev->q_rx[MT_RXQ_BAND2] :
+diff --git a/wed.c b/wed.c
+index 5a692f11..024c1000 100644
+--- a/wed.c
++++ b/wed.c
+@@ -151,11 +151,13 @@ int mt76_wed_dma_setup(struct mt76_dev *dev, struct mt76_queue *q, bool reset)
+ 		mt76_dma_rx_fill(dev, q, false);
+ 		mtk_wed_device_ind_rx_ring_setup(q->wed, q->regs);
+ 		break;
++#ifdef MT76_MTK_WED_EXT
+ 	case MT76_WED_RRO_Q_RXDMAD_C:
+ 		q->flags &= ~MT_QFLAG_WED;
+ 		mt76_dma_queue_reset(dev, q, true);
+ 		mtk_wed_device_rro_3_1_rx_ring_setup(q->wed, q->regs);
+ 		break;
++#endif
+ 	default:
+ 		ret = -EINVAL;
+ 		break;
