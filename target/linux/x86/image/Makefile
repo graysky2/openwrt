@@ -49,12 +49,7 @@ define Build/combined
 		$@ \
 		$(CONFIG_TARGET_KERNEL_PARTSIZE) $@.boot \
 		$(CONFIG_TARGET_ROOTFS_PARTSIZE) $(IMAGE_ROOTFS) \
-		256 || { \
-		echo "ERROR: generating $(notdir $@) failed. Boot partition contents:" \
-			"$$(du -sk $@.boot | cut -f1) KiB, CONFIG_TARGET_KERNEL_PARTSIZE:" \
-			"$(CONFIG_TARGET_KERNEL_PARTSIZE) MiB" >&2; \
-		false; \
-	}
+		$(CONFIG_ALIGN_SIZE)
 endef
 
 define Build/grub-config
