@@ -13,6 +13,12 @@ PKG_SOURCE_DATE:=2026-12-03
 PKG_SOURCE_VERSION:=96e58eab7e597c0e4ba5cc5a931df9b4b20057e6
 PKG_MIRROR_HASH:=887ce6f40aa1a23ccbd1ff06c80c09d8ec549f96355158319e6f4ab028020fc7
 
+MTK_WIFI_FEED:=$(TOPDIR)/feeds/softmac_hostapd
+ifneq ($(wildcard $(MTK_WIFI_FEED)),)
+PKG_FILE_DEPENDS:=$(wildcard $(MTK_WIFI_FEED)/*)
+PKG_UNPACK=mkdir -p $(PKG_BUILD_DIR) && tar -C $(MTK_WIFI_FEED) --exclude=.git -cf - . | tar -C $(PKG_BUILD_DIR) -xf -
+endif
+
 PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
 PKG_LICENSE:=BSD-3-Clause
 PKG_CPE_ID:=cpe:/a:w1.fi:hostapd
@@ -117,7 +123,7 @@ DRIVER_MAKEOPTS= \
 	CONFIG_IEEE80211AX=$(HOSTAPD_IEEE80211AX) \
 	CONFIG_IEEE80211BE=$(HOSTAPD_IEEE80211BE) \
 	CONFIG_MBO=$(CONFIG_WPA_MBO_SUPPORT) \
-	CONFIG_UCODE=y CONFIG_APUP=y \
+	CONFIG_UCODE=y CONFIG_APUP=y CONFIG_TESTING_OPTIONS=y \
 	$(if $(CONFIG_WPA_RFKILL_SUPPORT),NEED_RFKILL=y) \
 	$(if $(HOSTAPD_IEEE80211BE),CONFIG_OCV=y)
 
@@ -730,13 +736,11 @@ endif
 
 define Install/hostapd
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/usr/share/hostap
-	$(INSTALL_DATA) ./files/hostapd.uc $(1)/usr/share/hostap/
 	$(if $(findstring full,$(CONFIG_VARIANT)),$(Install/hostapd/full))
 endef
 
 define Install/supplicant
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/usr/share/hostap
-	$(INSTALL_DATA) ./files/wpa_supplicant.uc $(1)/usr/share/hostap/
 endef
 
 define Package/hostapd-common/install
