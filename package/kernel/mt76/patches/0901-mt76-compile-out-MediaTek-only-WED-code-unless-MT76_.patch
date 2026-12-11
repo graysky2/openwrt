@@ -9,14 +9,14 @@ never attaches, so the guarded paths are dead, matching wed_enable=0.
 ---
  dma.c                |  4 ++++
  mt76.h               |  9 +++++++++
- mt7996/dma.c         | 17 ++++++++++++++++-
+ mt7996/dma.c         | 14 ++++++++++++++
  mt7996/mac.c         |  2 ++
  mt7996/main.c        |  2 +-
  mt7996/mmio.c        |  6 ++++--
  mt7996/mt7996.h      |  4 ++--
  mt7996/mtk_debugfs.c |  2 ++
  wed.c                |  2 ++
- 9 files changed, 42 insertions(+), 6 deletions(-)
+ 9 files changed, 40 insertions(+), 5 deletions(-)
 
 diff --git a/dma.c b/dma.c
 index 74294958..6689f003 100644
@@ -71,7 +71,7 @@ index 9deebb0f..0b75e6f5 100644
  #include <net/mac80211.h>
  #if LINUX_VERSION_CODE < KERNEL_VERSION(6,6,0)
 diff --git a/mt7996/dma.c b/mt7996/dma.c
-index 6e595ef8..fd6f1059 100644
+index 6e595ef8..1bb4fb6c 100644
 --- a/mt7996/dma.c
 +++ b/mt7996/dma.c
 @@ -45,7 +45,9 @@ static int mt7996_poll_tx(struct napi_struct *napi, int budget)
@@ -144,14 +144,16 @@ index 6e595ef8..fd6f1059 100644
  	if (mtk_wed_device_active(wed) && mtk_wed_get_rx_capa(wed) &&
  	    wed->version == MTK_WED_HW_V3_1) {
  		dev->mt76.q_rx[MT_RXQ_WED_RX_DATA].flags = MT_WED_Q_RX(0);
-@@ -884,14 +895,18 @@ int mt7996_dma_init(struct mt7996_dev *dev)
- 				       MT_RXQ_RING_BASE(MT_RXQ_BAND2_WA));
+@@ -807,6 +818,7 @@ int mt7996_dma_init(struct mt7996_dev *dev)
  		if (ret)
  			return ret;
--	} else if (mt7996_band_valid(dev, MT_BAND1)) {
-+	} else
+ 	}
 +#endif
-+	if (mt7996_band_valid(dev, MT_BAND1)) {
+ 	/* tx free notify event from WA for band0 */
+ 	if (mtk_wed_device_active(wed) &&
+ 	    ((is_mt7996(&dev->mt76) && !mt7996_has_hwrro(dev)) ||
+@@ -887,11 +899,13 @@ int mt7996_dma_init(struct mt7996_dev *dev)
+ 	} else if (mt7996_band_valid(dev, MT_BAND1)) {
  		/* rx data queue for mt7992 band1 */
  		rx_base = MT_RXQ_RING_BASE(MT_RXQ_BAND1) + hif1_ofs;
 +#ifdef MT76_MTK_WED_EXT
