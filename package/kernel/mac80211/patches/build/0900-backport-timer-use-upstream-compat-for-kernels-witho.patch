@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 11 Dec 2026 19:20:13 +0000
+Subject: [PATCH 900/906] backport: timer: use upstream compat for kernels
+ without from_timer
+
+Kernel 7.3 removed from_timer, so the old pre-4.15 timer_setup shim was
+compiled and collided with the real one. Take the backports-7.2 version.
+---
+ backport-include/linux/timer.h | 14 +++-----------
+ 1 file changed, 3 insertions(+), 11 deletions(-)
+
+diff --git a/backport-include/linux/timer.h b/backport-include/linux/timer.h
+index 77b8274..9b6211d 100644
+--- a/backport-include/linux/timer.h
++++ b/backport-include/linux/timer.h
+@@ -35,7 +35,7 @@ static inline void setup_deferrable_timer_key(struct timer_list *timer,
+ #define TIMER_DEFERRABLE	1
+ #endif
+ 
+-#ifndef from_timer
++#if !defined(from_timer) && !defined(timer_container_of)
+ #define TIMER_DATA_TYPE          unsigned long
+ #define TIMER_FUNC_TYPE          void (*)(TIMER_DATA_TYPE)
+ 
+@@ -55,13 +55,10 @@ static inline void timer_setup(struct timer_list *timer,
+ 			    (TIMER_DATA_TYPE) timer);
+ #endif
+ }
+-
+-#define from_timer(var, callback_timer, timer_fieldname) \
+-	container_of(callback_timer, typeof(*var), timer_fieldname)
+ #endif
+ 
+-#if LINUX_VERSION_IS_LESS(6,16,0)
+-#define timer_container_of(var, callback_timer, timer_fieldname)	\
++#ifndef timer_container_of
++#define timer_container_of(var, callback_timer, timer_fieldname) \
+ 	container_of(callback_timer, typeof(*var), timer_fieldname)
+ #endif
+ 
+@@ -89,11 +86,6 @@ static inline int timer_shutdown_sync(struct timer_list *timer)
+ {
+ 	return del_timer_sync(timer);
+ }
+-
+-static inline int timer_delete(struct timer_list *timer)
+-{
+-	return del_timer(timer);
+-}
+ #endif /* < 6.2 */
+ 
+ #endif /* _BACKPORT_TIMER_H */

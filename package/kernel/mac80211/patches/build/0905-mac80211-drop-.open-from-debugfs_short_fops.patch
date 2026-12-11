@@ -1,0 +1,169 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 11 Dec 2026 19:23:20 +0000
+Subject: [PATCH 905/906] mac80211: drop .open from debugfs_short_fops
+
+debugfs_short_fops has no .open; debugfs sets private_data itself. Matches
+upstream and backports 7.2. Only built before because of the <6.13 alias.
+---
+ net/mac80211/debugfs.c        | 9 ---------
+ net/mac80211/debugfs_key.c    | 3 ---
+ net/mac80211/debugfs_netdev.c | 1 -
+ net/mac80211/debugfs_sta.c    | 3 ---
+ net/mac80211/rate.c           | 1 -
+ 5 files changed, 17 deletions(-)
+
+diff --git a/net/mac80211/debugfs.c b/net/mac80211/debugfs.c
+index b09f134..d3a7842 100644
+--- a/net/mac80211/debugfs.c
++++ b/net/mac80211/debugfs.c
+@@ -43,7 +43,6 @@ static ssize_t name## _read(struct file *file, char __user *userbuf,	\
+ 
+ #define DEBUGFS_READONLY_FILE_OPS(name)			\
+ static const struct debugfs_short_fops name## _ops = {				\
+-	.open = simple_open,						\
+ 	.read = name## _read,						\
+ 	.llseek = generic_file_llseek,					\
+ };
+@@ -142,7 +141,6 @@ static ssize_t aqm_write(struct file *file,
+ 
+ static const struct debugfs_short_fops aqm_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.write = aqm_write,
+@@ -197,7 +195,6 @@ static ssize_t airtime_flags_write(struct file *file,
+ 
+ static const struct debugfs_short_fops airtime_flags_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.write = airtime_flags_write,
+@@ -233,7 +230,6 @@ static ssize_t aql_pending_read(struct file *file,
+ 
+ static const struct debugfs_short_fops aql_pending_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.read = aql_pending_read,
+@@ -323,7 +319,6 @@ static ssize_t aql_txq_limit_write(struct file *file,
+ 
+ static const struct debugfs_short_fops aql_txq_limit_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.write = aql_txq_limit_write,
+@@ -376,7 +371,6 @@ static ssize_t aql_enable_write(struct file *file, const char __user *user_buf,
+ 
+ static const struct debugfs_short_fops aql_enable_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.write = aql_enable_write,
+@@ -430,7 +424,6 @@ static ssize_t force_tx_status_write(struct file *file,
+ 
+ static const struct debugfs_short_fops force_tx_status_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.write = force_tx_status_write,
+@@ -461,7 +454,6 @@ static ssize_t reset_write(struct file *file, const char __user *user_buf,
+ 
+ static const struct debugfs_short_fops reset_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.write = reset_write,
+@@ -790,7 +782,6 @@ static ssize_t stats_ ##name## _read(struct file *file,			\
+ static const struct debugfs_short_fops stats_ ##name## _ops = {			\
+ 	.read = stats_ ##name## _read,					\
+ 	.llseek = generic_file_llseek,					\
+-	.open = simple_open,						\
+ };
+ 
+ #ifdef CPTCFG_MAC80211_DEBUG_COUNTERS
+diff --git a/net/mac80211/debugfs_key.c b/net/mac80211/debugfs_key.c
+index 2c138f6..117f58a 100644
+--- a/net/mac80211/debugfs_key.c
++++ b/net/mac80211/debugfs_key.c
+@@ -27,14 +27,12 @@ static ssize_t key_##name##_read(struct file *file,			\
+ 
+ #define KEY_OPS(name)							\
+ static const struct debugfs_short_fops key_ ##name## _ops = {		\
+-	.open = simple_open,						\
+ 	.read = key_##name##_read,					\
+ 	.llseek = generic_file_llseek,					\
+ }
+ 
+ #define KEY_OPS_W(name)							\
+ static const struct debugfs_short_fops key_ ##name## _ops = {		\
+-	.open = simple_open,						\
+ 	.read = key_##name##_read,					\
+ 	.write = key_##name##_write,					\
+ 	.llseek = generic_file_llseek,					\
+@@ -50,7 +48,6 @@ static const struct debugfs_short_fops key_ ##name## _ops = {		\
+ 
+ #define KEY_CONF_OPS(name)						\
+ static const struct debugfs_short_fops key_ ##name## _ops = {		\
+-	.open = simple_open,						\
+ 	.read = key_conf_##name##_read,					\
+ 	.llseek = generic_file_llseek,					\
+ }
+diff --git a/net/mac80211/debugfs_netdev.c b/net/mac80211/debugfs_netdev.c
+index c0589e1..1755416 100644
+--- a/net/mac80211/debugfs_netdev.c
++++ b/net/mac80211/debugfs_netdev.c
+@@ -223,7 +223,6 @@ static ssize_t ieee80211_if_fmt_##name(					\
+ 
+ #define _IEEE80211_IF_FILE_OPS(name, _read, _write)			\
+ static const struct debugfs_short_fops name##_ops = {				\
+-	.open = simple_open,						\
+ 	.read = (_read),						\
+ 	.write = (_write),						\
+ 	.llseek = generic_file_llseek,					\
+diff --git a/net/mac80211/debugfs_sta.c b/net/mac80211/debugfs_sta.c
+index 92631eb..ef75255 100644
+--- a/net/mac80211/debugfs_sta.c
++++ b/net/mac80211/debugfs_sta.c
+@@ -31,14 +31,12 @@ static ssize_t sta_ ##name## _read(struct file *file,			\
+ 
+ #define STA_OPS(name)							\
+ static const struct debugfs_short_fops sta_ ##name## _ops = {		\
+-	.open = simple_open,						\
+ 	.read = sta_##name##_read,					\
+ 	.llseek = generic_file_llseek,					\
+ }
+ 
+ #define STA_OPS_RW(name)						\
+ static const struct debugfs_short_fops sta_ ##name## _ops = {		\
+-	.open = simple_open,						\
+ 	.read = sta_##name##_read,					\
+ 	.write = sta_##name##_write,					\
+ 	.llseek = generic_file_llseek,					\
+@@ -443,7 +441,6 @@ STA_OPS_RW(agg_status);
+ /* link sta attributes */
+ #define LINK_STA_OPS(name)						\
+ static const struct debugfs_short_fops link_sta_ ##name## _ops = {		\
+-	.open = simple_open,						\
+ 	.read = link_sta_##name##_read,					\
+ 	.llseek = generic_file_llseek,					\
+ }
+diff --git a/net/mac80211/rate.c b/net/mac80211/rate.c
+index c7c5028..0ca00ed 100644
+--- a/net/mac80211/rate.c
++++ b/net/mac80211/rate.c
+@@ -259,7 +259,6 @@ static ssize_t rcname_read(struct file *file, char __user *userbuf,
+ 
+ const struct debugfs_short_fops rcname_ops = {
+ #if LINUX_VERSION_IS_LESS(6,13,0)
+-	.open = simple_open,
+ #endif
+ 	
+ 	.read = rcname_read,

@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 11 Dec 2026 19:22:26 +0000
+Subject: [PATCH 901/906] backport: net: drop SOCKWQ_ASYNC compat defines
+
+SOCKWQ_ASYNC_* are enum values, so the #ifndef always fired and pointed at
+SOCK_ASYNC_*, which no longer exists. Backports 7.2 dropped them too.
+---
+ backport-include/linux/net.h | 7 -------
+ 1 file changed, 7 deletions(-)
+
+diff --git a/backport-include/linux/net.h b/backport-include/linux/net.h
+index 0495328..ef513a1 100644
+--- a/backport-include/linux/net.h
++++ b/backport-include/linux/net.h
+@@ -4,11 +4,4 @@
+ #include <linux/static_key.h>
+ 
+ 
+-#ifndef SOCKWQ_ASYNC_NOSPACE
+-#define SOCKWQ_ASYNC_NOSPACE   SOCK_ASYNC_NOSPACE
+-#endif
+-#ifndef SOCKWQ_ASYNC_WAITDATA
+-#define SOCKWQ_ASYNC_WAITDATA   SOCK_ASYNC_WAITDATA
+-#endif
+-
+ #endif /* __BACKPORT_LINUX_NET_H */
