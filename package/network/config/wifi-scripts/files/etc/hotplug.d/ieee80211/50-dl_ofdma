@@ -1,0 +1,24 @@
+#!/bin/sh
+# Disable DL OFDMA on band2 when the mt7996 wiphy registers.
+
+[ "$ACTION" = add ] || exit 0
+grep -q "^DRIVER=mt7996e$" "/sys/$DEVPATH/device/uevent" 2>/dev/null || exit 0
+[ "$DEVICENAME" = phy0 ] || exit 0
+DIR=/sys/kernel/debug/ieee80211/phy0/mt76
+KNOB=$DIR/dl_ofdma
+
+# debugfs is created just after the wiphy registers; rdd_monitor is the
+# last file mt7996_init_debugfs() creates
+i=0
+while [ ! -e "$DIR/rdd_monitor" ] && [ "$i" -lt 2 ]; do
+	sleep 1
+	i=$((i + 1))
+done
+
+if [ -w "$KNOB" ]; then
+	echo 0 > "$KNOB"
+	logger -t dl_ofdma "DL OFDMA off globally"
+else
+	logger -t dl_ofdma "$KNOB missing, DL OFDMA left on"
+fi
+
