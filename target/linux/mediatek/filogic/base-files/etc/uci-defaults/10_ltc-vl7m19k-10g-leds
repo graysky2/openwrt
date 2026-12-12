@@ -1,0 +1,30 @@
+. /lib/functions.sh
+
+# Seed the 10G port LEDs on configs kept across sysupgrade, which never
+# see the 01_leds entries added after they were generated.
+add_led() {
+	local cfg="led_$1"
+
+	uci -q show system | grep -q "\.sysfs='$3'$" && return
+
+	uci -q batch <<-EOF
+		set system.$cfg='led'
+		set system.$cfg.name='$2'
+		set system.$cfg.sysfs='$3'
+		set system.$cfg.trigger='netdev'
+		set system.$cfg.dev='$4'
+		set system.$cfg.mode='$5'
+	EOF
+}
+
+case "$(board_name)" in
+ltc,vl7m19k)
+	add_led eth1_green ETH1 mdio-bus:06:green:lan eth1 "link_10000 tx rx"
+	add_led eth1_orange ETH1 mdio-bus:06:orange:lan eth1 "link_100 link_1000 link_2500 link_5000 tx rx"
+	add_led wan_green WAN mdio-bus:07:green:wan eth2 "link_10000 tx rx"
+	add_led wan_orange WAN mdio-bus:07:orange:wan eth2 "link_100 link_1000 link_2500 link_5000 tx rx"
+	uci commit system
+	;;
+esac
+
+exit 0
