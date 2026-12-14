@@ -20,7 +20,7 @@ Signed-off-by: Chuanhong Guo <gch981213@gmail.com>
  
  static struct spi_mem_op
  spinand_fill_reset_op(struct spinand_device *spinand)
-@@ -2073,6 +2074,7 @@ static int spinand_probe(struct spi_mem
+@@ -2076,6 +2077,7 @@ static int spinand_probe(struct spi_mem
  	if (ret)
  		return ret;
  
@@ -28,7 +28,7 @@ Signed-off-by: Chuanhong Guo <gch981213@gmail.com>
  	ret = mtd_device_register(mtd, NULL, 0);
  	if (ret)
  		goto err_spinand_cleanup;
-@@ -2080,6 +2082,7 @@ static int spinand_probe(struct spi_mem
+@@ -2083,6 +2085,7 @@ static int spinand_probe(struct spi_mem
  	return 0;
  
  err_spinand_cleanup:
@@ -36,7 +36,7 @@ Signed-off-by: Chuanhong Guo <gch981213@gmail.com>
  	spinand_cleanup(spinand);
  
  	return ret;
-@@ -2098,6 +2101,7 @@ static int spinand_remove(struct spi_mem
+@@ -2101,6 +2104,7 @@ static int spinand_remove(struct spi_mem
  	if (ret)
  		return ret;
  
