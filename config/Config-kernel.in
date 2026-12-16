@@ -1597,10 +1597,12 @@ config KERNEL_WERROR
 
 choice
 	prompt "Preemption Model"
+	default KERNEL_PREEMPT_VOLUNTARY if LINUX_7_3
 	default KERNEL_PREEMPT_NONE
 
 config KERNEL_PREEMPT_NONE
 	bool "No Forced Preemption (Server)"
+	depends on !LINUX_7_3
 	help
 	  This is the traditional Linux preemption model, geared towards
 	  throughput. It will still provide good latencies most of the
