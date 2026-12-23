@@ -1,0 +1,26 @@
+From: John Audia <therealgraysky@proton.me>
+Date: Wed, 23 Dec 2026 12:00:00 +0000
+Subject: [PATCH] include: add 128-bit integer types to linux/types.h
+
+Linux 7.3 uses __u128 in the arm64 asm/sigcontext.h. The bundled
+linux/types.h shadows the kernel one, so with glibc any file that
+includes signal.h fails with an unknown type name __u128. Add the
+typedefs as the kernel defines them. libbpf has the same fix in 1.8.0.
+
+---
+ include/linux/types.h | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+--- a/include/linux/types.h
++++ b/include/linux/types.h
+@@ -7,6 +7,10 @@
+ 
+ #include <linux/posix_types.h>
+ 
++#ifdef __SIZEOF_INT128__
++typedef __signed__ __int128 __s128 __attribute__((aligned(16)));
++typedef unsigned __int128 __u128 __attribute__((aligned(16)));
++#endif
+ 
+ /*
+  * Below are truly Linux-specific types that should never collide with
