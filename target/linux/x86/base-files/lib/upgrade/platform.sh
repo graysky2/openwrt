@@ -117,9 +117,17 @@ platform_copy_config() {
 
 	if export_partdevice partdev 1; then
 		part_magic_fat "/dev/$partdev" && parttype=vfat
-		mount -t $parttype -o rw,noatime "/dev/$partdev" /mnt
-		cp -af "$UPGRADE_BACKUP" "/mnt/$BACKUP_FILE"
+		mount -t $parttype -o rw,noatime "/dev/$partdev" /mnt || {
+			v "Unable to mount /dev/$partdev, the config is lost"
+			return 1
+		}
+		cp -af "$UPGRADE_BACKUP" "/mnt/$BACKUP_FILE" || {
+			v "Unable to copy to /dev/$partdev, the config is lost"
+			rm -f "/mnt/$BACKUP_FILE"
+		}
 		umount /mnt
+	else
+		v "Unable to find partition 1, the config was not saved"
 	fi
 }
 
