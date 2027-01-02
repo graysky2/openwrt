@@ -113,6 +113,21 @@ legacy_sdcard_upgrade_mode() { # <image> <diskdev>
 	fi
 }
 
+# NVMe partitions can get new device numbers when they are added again, and
+# nothing updates /dev during stage2
+legacy_sdcard_update_nodes() { # <diskdev>
+	local dev major minor
+
+	for dev in "/sys/class/block/$1/$1"*/dev; do
+		[ -f "$dev" ] || continue
+		IFS=: read -r major minor < "$dev"
+		dev="${dev%/dev}"
+		dev="/dev/${dev##*/}"
+		rm -f "$dev"
+		mknod "$dev" b "$major" "$minor"
+	done
+}
+
 legacy_sdcard_do_upgrade() {
 	local diskdev partdev mode
 
@@ -127,12 +142,15 @@ legacy_sdcard_do_upgrade() {
 
 	case "$mode" in
 	full)
+		# Remove the partitions before the write, so the kernel has time to
+		# free their numbers. Adding them has to be a separate step; otherwise,
+		# partition 1 will be missing if it overlaps with the old partition 2
+		partx -d - "/dev/$diskdev"
+
 		get_image_dd "$1" of="/dev/$diskdev" bs=4096 conv=fsync
 
-		# Separate removal and addtion is necessary; otherwise, partition 1
-		# will be missing if it overlaps with the old partition 2
-		partx -d - "/dev/$diskdev"
 		partx -a - "/dev/$diskdev"
+		legacy_sdcard_update_nodes "$diskdev"
 		;;
 	partitions)
 		#iterate over each partition from the image and write it to the boot disk
